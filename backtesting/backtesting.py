@@ -872,6 +872,15 @@ class _Broker:
             self._equity[i:] = 0
             raise _OutOfMoneyError
 
+    def _warn_insufficient_margin(self, *, relative: bool):
+        # One message for absolute and proportional cancels: timestamp, equity, margin.
+        kind = 'relative-sized order' if relative else 'order'
+        warnings.warn(
+            f'({self._data.index[-1]}) time={self._i}: '
+            f'Broker canceled the {kind} due to insufficient margin '
+            f'(equity={self.equity:.2f}, margin_available={self.margin_available:.2f}).',
+            category=UserWarning)
+
     def _process_orders(self):
         data = self._data
         open, high, low = data._current_value("Open"), data._current_value("High"), data._current_value("Low")
@@ -970,11 +979,8 @@ class _Broker:
                                     // adjusted_price_plus_commission), size)
                 # Not enough cash/margin even for a single unit
                 if not size:
-                    warnings.warn(
-                        f'time={self._i}: Broker canceled the relative-sized order due to insufficient margin '
-                        f'(equity={self.equity:.2f}, margin_available={self.margin_available:.2f}).',
-                        category=UserWarning)
                     # XXX: The order is canceled by the broker?
+                    self._warn_insufficient_margin(relative=True)
                     self.orders.remove(order)
                     continue
             assert size == round(size)
@@ -1006,10 +1012,7 @@ class _Broker:
             # If we don't have enough liquidity to cover for the order, the broker CANCELS it
             if abs(need_size) * adjusted_price_plus_commission > \
                     self.margin_available * self._leverage:
-                warnings.warn(
-                    f'time={self._i}: Broker canceled the order due to insufficient margin '
-                    f'(equity={self.equity:.2f}, margin_available={self.margin_available:.2f}).',
-                    category=UserWarning)
+                self._warn_insufficient_margin(relative=False)
                 self.orders.remove(order)
                 continue
 

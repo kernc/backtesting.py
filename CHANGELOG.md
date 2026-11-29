@@ -5,6 +5,10 @@ These were the major changes contributing to each release:
 
 ### 0.x.x
 
+* Insufficient-margin order cancellations (absolute and proportional) warn
+  with the bar timestamp, equity, and available margin (#1318).
+* Use `DatetimeIndex.day_of_week` so annualized stats do not warn on pandas 3.x.
+
 ### 0.6.6
 (2026-07-22)
 
