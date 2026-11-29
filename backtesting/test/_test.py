@@ -1,6 +1,7 @@
 import inspect
 import multiprocessing as mp
 import os
+import re
 import sys
 import time
 import unittest
@@ -35,6 +36,16 @@ from backtesting.lib import (
 from backtesting.test import BTCUSD, EURUSD, GOOG, SMA
 
 SHORT_DATA = GOOG.iloc[:20]  # Short data for fast tests with no indicator lag
+
+
+def _insufficient_margin_warning(kind, timestamp, cash):
+    """Shared shape of the absolute and proportional cancellation warnings."""
+    return (
+        rf'\({re.escape(str(timestamp))}\) time=\d+: '
+        rf'Broker canceled the {kind} due to insufficient margin '
+        rf'\(equity={cash:.2f}, margin_available={cash:.2f}\)\.'
+    )
+
 
 # Avoid the 'Some trades remain open' warning in many tests
 Backtest = partial(_Backtest, finalize_trades=True)
@@ -241,12 +252,54 @@ class TestBacktest(TestCase):
                 pass
 
             def next(self):
-                self.buy(size=10_000)
+                if len(self.data) == 2:
+                    self.buy(size=10_000)
 
-        bt = Backtest(GOOG.iloc[:3], S, cash=1000)
-        with self.assertWarnsRegex(UserWarning, 'insufficient margin'):
+        data = GOOG.iloc[:3]
+        cash = 1000
+        bt = Backtest(data, S, cash=cash)
+        with self.assertWarnsRegex(
+                UserWarning,
+                _insufficient_margin_warning('order', data.index[-1], cash)):
             stats = bt.run()
         self.assertEqual(stats['# Trades'], 0)
+
+    def test_proportional_order_warns_with_margin_context(self):
+        class S(Strategy):
+            def init(self):
+                pass
+
+            def next(self):
+                # Fraction of equity too small to buy a single unit.
+                if len(self.data) == 2:
+                    self.buy(size=.05)
+
+        data = GOOG.iloc[:3]
+        cash = 1000
+        bt = Backtest(data, S, cash=cash)
+        with self.assertWarnsRegex(
+                UserWarning,
+                _insufficient_margin_warning('relative-sized order', data.index[-1], cash)):
+            stats = bt.run()
+        self.assertEqual(stats['# Trades'], 0)
+
+    def test_invalid_param_suggests_close_match(self):
+        bt = Backtest(GOOG.iloc[:10], SmaCross)
+        with self.assertRaises(AttributeError) as err:
+            bt.run(fats=3)
+        self.assertEqual(
+            str(err.exception),
+            "Strategy 'SmaCross' is missing parameter 'fats'. "
+            "Strategy class should define parameters as class variables before they "
+            "can be optimized or run with. Did you mean: fast?")
+
+        with self.assertRaises(AttributeError) as err:
+            bt.run(not_a_param=1)
+        self.assertEqual(
+            str(err.exception),
+            "Strategy 'SmaCross' is missing parameter 'not_a_param'. "
+            "Strategy class should define parameters as class variables before they "
+            "can be optimized or run with.")
 
     def test_spread_commission(self):
         class S(Strategy):
