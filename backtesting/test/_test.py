@@ -591,6 +591,48 @@ class TestStrategy(TestCase):
         stats = self._Backtest(coroutine).run()
         self.assertEqual(list(stats._trades.Tag), [1, 1, 2])
 
+    def test_order_placed_time(self):
+        def coroutine(self):
+            order = self.buy(limit=self.data.Close[-1] * .5)  # never fills
+            placed_bar = len(self.data) - 1
+            assert order.placed_bar == placed_bar
+            assert order.placed_time == self.data.index[-1]
+            yield
+            yield
+            # Placement time is fixed at order creation, unaffected by later bars
+            assert order.placed_bar == placed_bar
+            assert order.placed_time == self.data.index[placed_bar]
+
+        self._Backtest(coroutine).run()
+
+    def test_order_placed_time_cancel_old_orders(self):
+        # The use case from https://github.com/kernc/backtesting.py/issues/502:
+        # cancel orders that remain unfilled for a number of bars
+        def coroutine(self):
+            self.buy(limit=self.data.Close[-1] * .5)  # never fills
+            yield
+            yield
+            for order in list(self.orders):
+                if self.data.index[-1] - order.placed_time > pd.Timedelta(days=1):
+                    order.cancel()
+            assert not self.orders
+
+        self._Backtest(coroutine).run()
+
+    def test_contingent_order_placed_time(self):
+        def coroutine(self):
+            price = self.data.Close[-1]
+            yield self.buy(size=10, sl=price * .9, tp=price * 1.5)
+
+            trade = self.trades[0]
+            for order in (trade._sl_order, trade._tp_order):
+                assert order is not None
+                assert order.placed_bar == trade.entry_bar
+                assert order.placed_time == trade.entry_time
+            yield
+
+        self._Backtest(coroutine).run()
+
 
 class TestOptimize(TestCase):
     def test_optimize(self):
