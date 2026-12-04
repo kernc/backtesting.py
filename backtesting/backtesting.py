@@ -414,6 +414,7 @@ class Order:
         self.__tp_price = tp_price
         self.__parent_trade = parent_trade
         self.__tag = tag
+        self.__placed_bar: int = broker._i
 
     def _replace(self, **kwargs):
         for k, v in kwargs.items():
@@ -509,9 +510,27 @@ class Order:
         """
         return self.__tag
 
+    @property
+    def placed_bar(self) -> int:
+        """Candlestick bar index of when the order was placed."""
+        return self.__placed_bar
+
     __pdoc__['Order.parent_trade'] = False
 
     # Extra properties
+
+    @property
+    def placed_time(self) -> Union[pd.Timestamp, int]:
+        """
+        Datetime of when the order was placed.
+
+        Useful e.g. to cancel orders that remain unfilled
+        for a certain number of bars:
+
+            if self.data.index[-1] - order.placed_time > pd.Timedelta('3 days'):
+                order.cancel()
+        """
+        return self.__broker._data.index[self.__placed_bar]
 
     @property
     def is_long(self):
@@ -751,6 +770,7 @@ class _Broker:
         self._exclusive_orders = exclusive_orders
 
         self._equity = np.tile(np.nan, len(index))
+        self._i: int = 0
         self.orders: List[Order] = []
         self.trades: List[Trade] = []
         self.position = Position(self)
