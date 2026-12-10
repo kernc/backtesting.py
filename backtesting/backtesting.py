@@ -1711,7 +1711,7 @@ class Backtest:
         monthly for daily data, daily for hourly data, hourly for minute data,
         and minute for (sub-)second data.
         `superimpose` can also be a valid [Pandas offset string],
-        such as `'5T'` or `'5min'`, in which case this frequency will be
+        such as `'5min'`, in which case this frequency will be
         used to superimpose.
         Note, this only works for data with a datetime index.
 
@@ -1723,9 +1723,14 @@ class Backtest:
         Equity & dropdown curves and individual trades data is,
         likewise, [reasonably _aggregated_][TRADES_AGG].
         `resample` can also be a [Pandas offset string],
-        such as `'5T'` or `'5min'`, in which case this frequency will be
+        such as `'5min'`, in which case this frequency will be
         used to resample, overriding above numeric limitation.
         Note, all this only works for data with a datetime index.
+
+        To compare chart candles directly with the input OHLC values, use
+        `plot(resample=False, superimpose=False)`. Disabling resampling
+        preserves each input candle; disabling superimposition removes
+        the larger-timeframe overlay. These options affect the plot only.
 
         If `reverse_indicators` is `True`, the indicators below the OHLC chart
         are plotted in reverse order of declaration.
