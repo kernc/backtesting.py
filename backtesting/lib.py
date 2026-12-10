@@ -73,11 +73,14 @@ _EQUITY_AGG = {
 def barssince(condition: Sequence[bool], default=np.inf) -> int:
     """
     Return the number of bars since `condition` sequence was last `True`,
-    or if never, return `default`.
+    or if never, return `default`. A pandas Series is counted in bar order
+    regardless of its index labels.
 
         >>> barssince(self.data.Close > self.data.Open)
         3
     """
+    if isinstance(condition, pd.Series):
+        condition = condition.to_numpy()
     return next(compress(range(len(condition)), reversed(condition)), default)
 
 
