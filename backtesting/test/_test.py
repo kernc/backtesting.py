@@ -939,6 +939,13 @@ class TestLib(TestCase):
         self.assertEqual(barssince(np.r_[0, 0, 0]), np.inf)
         self.assertEqual(barssince(np.r_[0, 0, 0], 0), 0)
 
+    def test_barssince_series_uses_bar_order(self):
+        indexes = ([10, 20, 30], pd.date_range('2026-01-01', periods=3))
+        for index in indexes:
+            with self.subTest(index=index):
+                self.assertEqual(barssince(pd.Series([True, False, False], index=index)), 2)
+                self.assertEqual(barssince(pd.Series([False, False, False], index=index), -1), -1)
+
     def test_cross(self):
         self.assertTrue(cross([0, 1], [1, 0]))
         self.assertTrue(cross([1, 0], [0, 1]))
