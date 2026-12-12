@@ -177,7 +177,7 @@ def compute_stats(
     s['Avg. Trade [%]'] = mean_return * 100
     s['Max. Trade Duration'] = _round_timedelta(durations.max())
     s['Avg. Trade Duration'] = _round_timedelta(durations.mean())
-    s['Profit Factor'] = returns[returns > 0].sum() / (abs(returns[returns < 0].sum()) or np.nan)  # noqa: E501
+    s['Profit Factor'] = pl[pl > 0].sum() / (-pl[pl < 0].sum() or np.nan)
     s['Expectancy [%]'] = returns.mean() * 100
     s['SQN'] = np.sqrt(n_trades) * pl.mean() / (pl.std() or np.nan)
     s['Kelly Criterion'] = win_rate - (1 - win_rate) / (pl[pl > 0].mean() / -pl[pl < 0].mean())
