@@ -248,6 +248,31 @@ class TestBacktest(TestCase):
             stats = bt.run()
         self.assertEqual(stats['# Trades'], 0)
 
+    def test_commission_callback_receives_the_side_of_the_exit(self):
+        class S(_S):
+            size = 100
+
+            def next(self):
+                if len(self.data) == 2:
+                    if self.size > 0:
+                        self.buy(size=self.size)
+                    else:
+                        self.sell(size=-self.size)
+                elif len(self.data) == 3:
+                    self.position.close()
+
+        def sell_fee(size, price):
+            return max(-size, 0) * price * .003
+
+        data = pd.DataFrame({column: 100. for column in ('Open', 'High', 'Low', 'Close')},
+                            index=pd.date_range('2024-01-02', periods=6))
+        for size in [100, -100]:
+            with self.subTest(size=size):
+                stats = Backtest(data, S, cash=20_000, commission=sell_fee).run(size=size)
+                self.assertEqual(stats['_trades']['Size'].tolist(), [size])
+                self.assertEqual(stats['_trades']['Commission'].tolist(), [30.])
+                self.assertAlmostEqual(stats['Equity Final [$]'], 19_970.)
+
     def test_spread_commission(self):
         class S(Strategy):
             def init(self):
@@ -274,7 +299,7 @@ class TestBacktest(TestCase):
         self.assertEqual(stats['_equity_curve']['Equity'].iloc[2:4].round(2).tolist(),
                          [9784.50, 9718.69])
 
-        commission_func = lambda size, price: size * price * COMMISSION  # noqa: E731
+        commission_func = lambda size, price: abs(size) * price * COMMISSION  # noqa: E731
         stats = Backtest(SHORT_DATA, S, cash=CASH, commission=commission_func).run()
         self.assertEqual(stats['_equity_curve']['Equity'].iloc[2:4].round(2).tolist(),
                          [9781.28, 9846.04])
