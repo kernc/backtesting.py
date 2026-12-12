@@ -1085,8 +1085,8 @@ class _Broker:
 
         closed_trade = trade._replace(exit_price=price, exit_bar=time_index)
         self.closed_trades.append(closed_trade)
-        # Apply commission one more time at trade exit
-        commission = self._commission(trade.size, price)
+        # A closing execution sells a long or buys back a short.
+        commission = self._commission(-trade.size, price)
         self._cash += trade.pl - commission
         # Save commissions on Trade instance for stats
         trade_open_commission = self._commission(closed_trade.size, closed_trade.entry_price)
@@ -1148,7 +1148,7 @@ class Backtest:
     if your broker charges minimum $100 + 1%.
     Additionally, `commission` can be a callable
     `func(order_size: int, price: float) -> float`
-    (note, order size is negative for short orders),
+        (order size is positive for buys and negative for sells, including exits),
     which can be used to model more complex commission structures.
     Negative commission values are interpreted as market-maker's rebates.
 
