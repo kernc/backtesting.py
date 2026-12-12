@@ -86,7 +86,7 @@ Worst Trade [%]                        -16.63
 Avg. Trade [%]                           1.96
 Max. Trade Duration         121 days 00:00:00
 Avg. Trade Duration          32 days 00:00:00
-Profit Factor                            2.13
+Profit Factor                            1.66
 Expectancy [%]                           6.91
 SQN                                      1.78
 Kelly Criterion                        0.6134

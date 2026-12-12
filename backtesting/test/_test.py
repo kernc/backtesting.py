@@ -346,7 +346,7 @@ class TestBacktest(TestCase):
                 'Max. Drawdown Duration': pd.Timedelta('584 days 00:00:00'),
                 'Max. Drawdown [%]': -47.98012705007589,
                 'Max. Trade Duration': pd.Timedelta('183 days 00:00:00'),
-                'Profit Factor': 2.167945974262033,
+                'Profit Factor': 1.4778410020970647,
                 'Return (Ann.) [%]': 21.191099249053224,
                 'Return [%]': 414.2298999999996,
                 'Volatility (Ann.) [%]': 36.49716090702389,
@@ -389,6 +389,24 @@ class TestBacktest(TestCase):
                     'SL', 'TP', 'PnL', 'ReturnPct', 'EntryTime', 'ExitTime',
                     'Duration', 'Tag', 'Commission',
                     *indicator_columns]))
+
+    def test_profit_factor_uses_cash_pnl_for_unequal_sizes(self):
+        class S(_S):
+            def next(self):
+                bar = len(self.data)
+                if bar == 2:
+                    self.buy(size=1)
+                elif bar == 5:
+                    self.buy(size=100)
+                elif bar in (3, 6):
+                    self.position.close()
+
+        prices = [100., 100., 100., 110., 100., 100., 99., 99.]
+        data = pd.DataFrame({column: prices for column in ('Open', 'High', 'Low', 'Close')},
+                            index=pd.date_range('2024-01-02', periods=len(prices)))
+        stats = Backtest(data, S, cash=20_000).run()
+        self.assertEqual(stats['_trades']['PnL'].tolist(), [10., -100.])
+        self.assertAlmostEqual(stats['Profit Factor'], 0.1)
 
     def test_compute_stats_bordercase(self):
 

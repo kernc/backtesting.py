@@ -1273,6 +1273,7 @@ class Backtest:
         Run the backtest. Returns `pd.Series` with results and statistics.
 
         Keyword arguments are interpreted as strategy parameters.
+        Profit Factor divides total realized cash gains by total realized cash losses.
 
             >>> Backtest(GOOG, SmaCross).run()
             Start                     2004-08-19 00:00:00
@@ -1302,7 +1303,7 @@ class Backtest:
             Avg. Trade [%]                        2.53172
             Max. Trade Duration         183 days 00:00:00
             Avg. Trade Duration          46 days 00:00:00
-            Profit Factor                         2.16795
+            Profit Factor                         1.47784
             Expectancy [%]                        3.27481
             SQN                                   1.07662
             Kelly Criterion                       0.15187
