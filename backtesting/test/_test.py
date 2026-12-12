@@ -300,6 +300,29 @@ class TestBacktest(TestCase):
             stats['Equity Final [$]'],
             CASH + (PRICE_EXIT - PRICE_ENTRY) * SIZE - EXPECTED_PAID_COMMISSION)
 
+    def test_partial_closes_allocate_the_entry_commission_once(self):
+        class S(_S):
+            def next(self):
+                if len(self.data) == 2:
+                    self.buy(size=10)
+                elif len(self.data) == 3:
+                    self.position.close(.2)
+                elif len(self.data) == 4:
+                    self.position.close(.5)
+                elif len(self.data) == 5:
+                    self.position.close()
+
+        prices = [100., 100., 100., 102., 102., 102., 102.]
+        data = pd.DataFrame({column: prices for column in ('Open', 'High', 'Low', 'Close')},
+                            index=pd.date_range('2024-01-02', periods=len(prices)))
+        stats = Backtest(data, S, cash=2_000, commission=(4., 0.)).run()
+        trades = stats['_trades']
+        self.assertEqual(trades['Size'].tolist(), [2, 4, 4])
+        np.testing.assert_allclose(trades['Commission'], [4.8, 5.6, 5.6])
+        self.assertAlmostEqual(stats['Commissions [$]'], 16.)
+        self.assertAlmostEqual(trades['PnL'].sum(), 4.)
+        self.assertAlmostEqual(stats['Equity Final [$]'] - 2_000, 4.)
+
     def test_dont_overwrite_data(self):
         df = EURUSD.copy()
         bt = Backtest(df, SmaCross)
