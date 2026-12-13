@@ -1009,6 +1009,35 @@ class TestLib(TestCase):
         self.assertEqual(stats._strategy, long_stats._strategy)
         assert_frame_equal(long_stats._trades, only_long_trades)
 
+    def test_compute_stats_marks_filtered_trades_to_market(self):
+        class S(_S):
+            def next(self):
+                if len(self.data) == 2:
+                    self.buy(size=80)
+                elif len(self.data) == 4:
+                    self.position.close()
+                elif len(self.data) == 5:
+                    self.sell(size=1)
+                elif len(self.data) == 7:
+                    self.position.close()
+
+        prices = [100, 100, 100, 60, 110, 110, 105, 100]
+        data = pd.DataFrame(dict.fromkeys(('Open', 'High', 'Low', 'Close'), prices),
+                            index=pd.date_range('2024-01-01', periods=len(prices)))
+        original = Backtest(data, S, commission=(5, 0)).run()
+
+        same = compute_stats(stats=original, data=data, trades=original._trades.copy())
+        assert_frame_equal(same._equity_curve, original._equity_curve)
+
+        for size, equity in (
+            (80, [10000, 10000, 10000, 6800, 10790, 10790, 10790, 10790]),
+            (-1, [10000, 10000, 10000, 10000, 10000, 10000, 10005, 10000]),
+        ):
+            with self.subTest(size=size):
+                filtered = original._trades[original._trades.Size == size]
+                result = compute_stats(stats=original, data=data, trades=filtered)
+                self.assertEqual(result._equity_curve.Equity.tolist(), equity)
+
     def test_SignalStrategy(self):
         class S(SignalStrategy):
             def init(self):
