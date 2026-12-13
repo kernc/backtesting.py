@@ -184,6 +184,9 @@ def compute_stats(
     `data` is OHLC data as passed to the `backtesting.backtesting.Backtest`
     the `stats` were obtained in.
     `trades` can be a dataframe subset of `stats._trades` (e.g. only long trades).
+    For a subset, open trades are valued at each bar's close and net P&L is
+    recorded at exit. The trade table reports combined entry and exit commissions,
+    so this reconstructed curve recognizes both at exit.
     You can also tune `risk_free_rate`, used in calculation of Sharpe and Sortino ratios.
 
         >>> stats = Backtest(GOOG, MyStrategy).run()
@@ -194,13 +197,16 @@ def compute_stats(
     equity = stats._equity_curve.Equity
     if trades is None:
         trades = stats._trades
-    else:
-        # XXX: Is this buggy?
-        equity = equity.copy()
-        equity[:] = stats._equity_curve.Equity.iloc[0]
-        for t in trades.itertuples(index=False):
-            equity.iloc[t.EntryBar:] += t.PnL
-    return _compute_stats(trades=trades, equity=equity.values, ohlc_data=data,
+    elif not trades.equals(stats._trades):
+        close = data.Close.to_numpy()
+        realized = np.zeros(len(equity))
+        unrealized = np.zeros(len(equity))
+        for trade in trades.itertuples(index=False):
+            open_bars = slice(trade.EntryBar, trade.ExitBar)
+            unrealized[open_bars] += trade.Size * (close[open_bars] - trade.EntryPrice)
+            realized[trade.ExitBar] += trade.PnL
+        equity = equity.iloc[0] + np.cumsum(realized) + unrealized
+    return _compute_stats(trades=trades, equity=np.asarray(equity), ohlc_data=data,
                           risk_free_rate=risk_free_rate, strategy_instance=stats._strategy)
 
 
