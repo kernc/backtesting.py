@@ -731,6 +731,7 @@ class _Broker:
         self._data: _Data = data
         self._cash = cash
 
+        self._commission_fixed = 0
         if callable(commission):
             self._commission = commission
         else:
@@ -959,15 +960,18 @@ class _Broker:
             # Adjust price to include commission (or bid-ask spread).
             # In long positions, the adjusted price is a fraction higher, and vice versa.
             adjusted_price = self._adjusted_price(order.size, price)
-            adjusted_price_plus_commission = \
-                adjusted_price + self._commission(order.size, price) / abs(order.size)
-
-            # If order size was specified proportionally,
-            # precompute true size in units, accounting for margin and spread/commissions
             size = order.size
+            relative_fixed_fee = self._commission_fixed if abs(size) < 1 else 0
+            if relative_fixed_fee:
+                unit_cost = adjusted_price * (1 + self._commission_relative)
+            else:
+                unit_cost = adjusted_price + self._commission(size, price) / abs(size)
+
+            # A fixed fee is paid once for the entire fill.
             if -1 < size < 1:
-                size = copysign(int((self.margin_available * self._leverage * abs(size))
-                                    // adjusted_price_plus_commission), size)
+                budget = self.margin_available * self._leverage * abs(size)
+                units = max(0, int((budget - relative_fixed_fee) // unit_cost))
+                size = copysign(units, size)
                 # Not enough cash/margin even for a single unit
                 if not size:
                     warnings.warn(
@@ -1004,8 +1008,8 @@ class _Broker:
                         break
 
             # If we don't have enough liquidity to cover for the order, the broker CANCELS it
-            if abs(need_size) * adjusted_price_plus_commission > \
-                    self.margin_available * self._leverage:
+            if (need_size and abs(need_size) * unit_cost + relative_fixed_fee >
+                    self.margin_available * self._leverage):
                 warnings.warn(
                     f'time={self._i}: Broker canceled the order due to insufficient margin '
                     f'(equity={self.equity:.2f}, margin_available={self.margin_available:.2f}).',

@@ -272,12 +272,40 @@ class TestBacktest(TestCase):
 
         stats = Backtest(SHORT_DATA, S, cash=CASH, commission=(100, COMMISSION)).run()
         self.assertEqual(stats['_equity_curve']['Equity'].iloc[2:4].round(2).tolist(),
-                         [9784.50, 9718.69])
+                         [9683.74, 9647.77])
 
         commission_func = lambda size, price: size * price * COMMISSION  # noqa: E731
         stats = Backtest(SHORT_DATA, S, cash=CASH, commission=commission_func).run()
         self.assertEqual(stats['_equity_curve']['Equity'].iloc[2:4].round(2).tolist(),
                          [9781.28, 9846.04])
+
+    def test_relative_order_with_fixed_commission(self):
+        class S(_S):
+            side = 'buy'
+            fraction = .5
+
+            def next(self):
+                if len(self.data) == 2:
+                    getattr(self, self.side)(size=self.fraction)
+                elif len(self.data) == 3:
+                    self.position.close()
+
+        for price, commission, fraction, expected in (
+            (10, (5, 0), .5, 499),
+            (50, (2, .001), .8, 159),
+            (10, (5, 0), .9999, 999),
+        ):
+            data = pd.DataFrame(
+                dict.fromkeys(('Open', 'High', 'Low', 'Close'), price),
+                index=pd.date_range('2025-01-01', periods=5))
+            for side, sign in (('buy', 1), ('sell', -1)):
+                with self.subTest(price=price, fraction=fraction, side=side):
+                    stats = Backtest(data, S, cash=10_000, commission=commission).run(
+                        side=side, fraction=fraction)
+                    self.assertEqual(stats._trades.Size.tolist(), [sign * expected])
+                    self.assertAlmostEqual(
+                        stats['Commissions [$]'],
+                        2 * (commission[0] + expected * price * commission[1]))
 
     def test_commissions(self):
         class S(_S):
