@@ -2,7 +2,7 @@ Alternatives
 ------------
 The thing with backtesting is, unless you dug into the dirty details yourself,
 you can't rely on execution correctness, and you risk losing your house.
-In addition, everyone has their own preconveived ideas about how a mechanical
+In addition, everyone has their own preconceived ideas about how a mechanical
 trading strategy should be conducted, so everyone (and their brother)
 just rolls their own backtesting frameworks.
 Nowaday, that even means close to zero effort expended.
