@@ -272,7 +272,7 @@ class TestBacktest(TestCase):
 
         stats = Backtest(SHORT_DATA, S, cash=CASH, commission=(100, COMMISSION)).run()
         self.assertEqual(stats['_equity_curve']['Equity'].iloc[2:4].round(2).tolist(),
-                         [9784.50, 9718.69])
+                         [9683.74, 9647.77])
 
         commission_func = lambda size, price: size * price * COMMISSION  # noqa: E731
         stats = Backtest(SHORT_DATA, S, cash=CASH, commission=commission_func).run()
@@ -299,6 +299,32 @@ class TestBacktest(TestCase):
         self.assertEqual(
             stats['Equity Final [$]'],
             CASH + (PRICE_EXIT - PRICE_ENTRY) * SIZE - EXPECTED_PAID_COMMISSION)
+
+    def test_commissions_relative_size_fixed_fee(self):
+        df = pd.DataFrame(
+            {k: [10.0] * 5 for k in ('Open', 'High', 'Low', 'Close')},
+            index=pd.bdate_range('2025-01-02', periods=5),
+        )
+
+        class S(_S):
+            order_size = None
+
+            def next(self):
+                if len(self.data) == 2:
+                    self.buy() if self.order_size is None else self.buy(size=self.order_size)
+
+        for commission, order_size, expected_size in (
+            ((5, 0), 0.5, 499),
+            ((5, 0), None, 999),
+            ((5, 0.01), 0.5, 494),
+            (lambda s, p: 5, 0.5, 499),
+        ):
+            stats = Backtest(df, S, cash=10_000, commission=commission).run(order_size=order_size)
+            self.assertEqual(stats._trades['Size'].iloc[0], expected_size)
+
+        with self.assertWarnsRegex(UserWarning, 'insufficient margin'):
+            stats = Backtest(df, S, cash=4, commission=(5, 0)).run(order_size=0.5)
+        self.assertEqual(len(stats._trades), 0)
 
     def test_dont_overwrite_data(self):
         df = EURUSD.copy()
