@@ -46,6 +46,9 @@ as proposed by the wider community:
   high-performance, production-grade algorithmic trading platform written in Rust/Python,
   with event-driven engine to backtest portfolios of automated trading strategies,
   and also deploy those same strategies live, with no code changes.
+- [PhotonTest](https://github.com/photon-research/photontest) -
+  a local Python/Rust backtester for several strategies sharing one cash account,
+  with Python and RealTest-style scripts.
 
 
 #### Obsolete / Unmaintained / Hall of Fame
