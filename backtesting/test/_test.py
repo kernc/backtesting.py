@@ -497,6 +497,26 @@ class TestStrategy(TestCase):
 
         return Backtest(data, S, **kwargs)
 
+    def test_parameter_typo_suggests_only_strategy_parameters(self):
+        class Base(Strategy):
+            n_fast = 10
+
+        class S(Base):
+            def init(self):
+                pass
+
+            def next(self):
+                pass
+
+        bt = Backtest(SHORT_DATA, S)
+        with self.assertRaisesRegex(AttributeError, r'Did you mean: n_fast\?'):
+            bt.run(n_fsat=20)
+        for typo in ('positon', 'sel'):
+            with self.subTest(typo=typo), self.assertRaises(AttributeError) as cm:
+                bt.run(**{typo: 20})
+            self.assertIn(f"missing parameter '{typo}'", str(cm.exception))
+            self.assertNotIn('Did you mean:', str(cm.exception))
+
     def test_position(self):
         def coroutine(self):
             yield self.buy()

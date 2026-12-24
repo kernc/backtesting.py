@@ -14,6 +14,7 @@ from abc import ABCMeta, abstractmethod
 from copy import copy
 from difflib import get_close_matches
 from functools import cached_property, lru_cache, partial
+from inspect import getattr_static
 from itertools import chain, product, repeat
 from math import copysign
 from numbers import Number
@@ -65,7 +66,14 @@ class Strategy(metaclass=ABCMeta):
     def _check_params(self, params):
         for k, v in params.items():
             if not hasattr(self, k):
-                suggestions = get_close_matches(k, (attr for attr in dir(self) if not attr.startswith('_')))
+                candidates = []
+                for name in dir(type(self)):
+                    if name.startswith('_'):
+                        continue
+                    value = getattr_static(type(self), name, None)
+                    if not callable(value) and not hasattr(type(value), '__get__'):
+                        candidates.append(name)
+                suggestions = get_close_matches(k, candidates)
                 hint = f" Did you mean: {', '.join(suggestions)}?" if suggestions else ""
                 raise AttributeError(
                     f"Strategy '{self.__class__.__name__}' is missing parameter '{k}'. "
