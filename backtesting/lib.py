@@ -163,7 +163,10 @@ def quantile(series: Sequence, quantile: Union[None, float] = None):
     """
     if quantile is None:
         try:
-            last, series = series[-1], series[:-1]
+            if isinstance(series, pd.Series):
+                last, series = series.iloc[-1], series.iloc[:-1]
+            else:
+                last, series = series[-1], np.asarray(series[:-1])
             return np.mean(series < last)
         except IndexError:
             return np.nan
