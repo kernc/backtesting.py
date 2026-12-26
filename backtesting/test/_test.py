@@ -955,6 +955,14 @@ class TestLib(TestCase):
         self.assertEqual(quantile(np.r_[1, 3, 2], .5), 2)
         self.assertEqual(quantile(np.r_[1, 3, 2]), .5)
 
+    def test_quantile_rank_sequence_types(self):
+        for values in ([1, 3, 2], (1, 3, 2),
+                       pd.Series([1, 3, 2], index=[10, 20, 30]),
+                       pd.Series([1, 3, 2], index=[-1, 10, 20])):
+            with self.subTest(values=values):
+                self.assertEqual(quantile(values), .5)
+        self.assertTrue(np.isnan(quantile(pd.Series([], dtype=float))))
+
     def test_resample_apply(self):
         res = resample_apply('D', SMA, EURUSD.Close, 10)
         self.assertEqual(res.name, 'C[D]')
