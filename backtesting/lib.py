@@ -219,7 +219,8 @@ def resample_apply(rule: str,
     wrapper method.
 
     `rule` is a valid [Pandas offset string] indicating
-    a time frame to resample `series` to.
+    a time frame to resample `series` to. For intraday inputs, weekly and
+    other calendar-end aggregates become available at the next local midnight.
 
     [Pandas offset string]: \
 http://pandas.pydata.org/pandas-docs/stable/timeseries.html#offset-aliases
@@ -298,7 +299,8 @@ http://pandas.pydata.org/pandas-docs/stable/timeseries.html#offset-aliases
             agg = {column: OHLCV_AGG.get(column, 'last')
                    for column in series.columns}
 
-    resampled = series.resample(rule, label='right').agg(agg).dropna()
+    resampler = series.resample(rule, label='right')
+    resampled = resampler.agg(agg).dropna()
     resampled.name = _as_str(series) + '[' + rule + ']'
 
     # Check first few stack frames if we are being called from
@@ -325,6 +327,12 @@ http://pandas.pydata.org/pandas-docs/stable/timeseries.html#offset-aliases
         # Resample back to data index
         if not isinstance(result.index, pd.DatetimeIndex):
             result.index = resampled.index
+        # Pandas labels right-closed calendar bins at the start of the
+        # final day. Keep those labels for the indicator, but publish its
+        # values only after all intraday bars in that day have closed.
+        if (resampler.closed == 'right' and isinstance(series.index, pd.DatetimeIndex)
+                and series.index.normalize().has_duplicates):
+            result = result.set_axis(result.index + pd.DateOffset(days=1))
         result = result.reindex(index=series.index.union(resampled.index),
                                 method='ffill').reindex(series.index)
         return result

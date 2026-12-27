@@ -976,6 +976,27 @@ class TestLib(TestCase):
         res3 = resample_apply('D', lambda df: (df.Close, df.Close), EURUSD)
         self.assertIsInstance(res3, pd.DataFrame)
 
+    def test_resample_apply_calendar_close(self):
+        index = pd.date_range('2024-01-01', '2024-04-02', freq='h', tz='America/New_York')
+        close = pd.Series(np.arange(len(index), dtype=float), index=index, name='Close')
+        for rule, last_day in [('W-FRI', '2024-01-05'), ('W', '2024-03-10'),
+                               (pd.offsets.MonthEnd().freqstr, '2024-01-31')]:
+            with self.subTest(rule=rule):
+                result = resample_apply(rule, None, close)
+                self.assertFalse((result > close).any())
+                end = pd.Timestamp(last_day, tz=index.tz) + pd.DateOffset(days=1)
+                self.assertEqual(result.loc[end], close.loc[end - pd.Timedelta(hours=1)])
+
+        def friday_close(values):
+            self.assertTrue((values.index.dayofweek == 4).all())
+            return values.to_numpy()
+
+        resample_apply('W-FRI', friday_close, close)
+        for stamp in ('00:00', '16:00'):
+            daily = close.at_time(stamp)
+            weekly = resample_apply('W-FRI', None, daily)
+            self.assertEqual(weekly.iloc[4], daily.iloc[4])
+
     def test_plot_heatmaps(self):
         bt = Backtest(GOOG, SmaCross)
         stats, heatmap = bt.optimize(fast=range(2, 7, 2),
