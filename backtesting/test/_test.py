@@ -326,6 +326,18 @@ class TestBacktest(TestCase):
             stats = Backtest(df, S, cash=4, commission=(5, 0)).run(order_size=0.5)
         self.assertEqual(len(stats._trades), 0)
 
+        # Callable fixed fee with tight budget and near-100% relative size
+        for cash, order_size, expected_size in (
+            (200, 0.5, 4),
+            (200, 0.9999, 13),
+        ):
+            stats = Backtest(df, S, cash=cash, commission=lambda s, p: 60).run(order_size=order_size)
+            self.assertEqual(stats._trades['Size'].iloc[0], expected_size)
+
+        # Spread + commission: sizing and margin check both use adjusted_price
+        stats = Backtest(df, S, cash=1_000_000, commission=(5, 0.01), spread=0.02).run(order_size=0.5)
+        self.assertEqual(stats._trades['Size'].iloc[0], 48533)
+
     def test_dont_overwrite_data(self):
         df = EURUSD.copy()
         bt = Backtest(df, SmaCross)

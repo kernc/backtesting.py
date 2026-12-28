@@ -966,15 +966,19 @@ class _Broker:
             if -1 < size < 1:
                 budget = self.margin_available * self._leverage * abs(size)
                 if self._commission == self._commission_func:
-                    unit_cost = adjusted_price + price * self._commission_relative
+                    unit_cost = adjusted_price * (1 + self._commission_relative)
                     size = copysign(
                         int(max(0.0, budget - self._commission_fixed) // unit_cost),
                         size,
                     )
                 else:
-                    est_units = max(1, int(budget // adjusted_price))
-                    unit_cost = adjusted_price + self._commission(copysign(est_units, size), price) / est_units
-                    size = copysign(int(budget // unit_cost), size)
+                    def fee(n):
+                        return self._commission(copysign(n, size), adjusted_price)
+
+                    units = int(budget // adjusted_price)
+                    while units and units * adjusted_price + fee(units) > budget:
+                        units = max(0, min(units - 1, int((budget - fee(units)) // adjusted_price)))
+                    size = copysign(units, size)
                 # Not enough cash/margin even for a single unit
                 if not size:
                     warnings.warn(
@@ -1012,7 +1016,7 @@ class _Broker:
 
             # If we don't have enough liquidity to cover for the order, the broker CANCELS it
             if need_size and (
-                abs(need_size) * adjusted_price + self._commission(need_size, price)
+                abs(need_size) * adjusted_price + self._commission(need_size, adjusted_price)
                 > self.margin_available * self._leverage
             ):
                 warnings.warn(
