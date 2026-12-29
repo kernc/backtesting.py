@@ -1185,6 +1185,17 @@ class TestRegressions(TestCase):
         with self.assertWarnsRegex(UserWarning, 'margin'):
             self.assertEqual(bt.run()._trades['ExitPrice'][0], 50)
 
+    def test_buy_and_hold_return_with_unsigned_prices(self):
+        class NoTrade(_S):
+            def next(self):
+                pass
+
+        prices = np.array([100, 90, 95, 80], dtype=np.uint16)
+        data = pd.DataFrame({col: prices for col in ('Open', 'High', 'Low', 'Close')},
+                            index=pd.date_range('2024-01-01', periods=len(prices)))
+        stats = Backtest(data, NoTrade).run()
+        self.assertAlmostEqual(stats['Buy & Hold Return [%]'], -20)
+
     def test_stats_annualized(self):
         stats = Backtest(GOOG.resample('W').agg(OHLCV_AGG), SmaCross).run()
         self.assertFalse(np.isnan(stats['Return (Ann.) [%]']))
