@@ -109,6 +109,30 @@ class TestBacktest(TestCase):
         with self.assertRaises(ValueError):
             Backtest(df, SmaCross).run()
 
+    def test_indicator_name_validation(self):
+        test_self = self
+
+        class S(Strategy):
+            def init(self):
+                for value in (None, 1, np.zeros((3, 2, len(self.data)))):
+                    with test_self.subTest(value_shape=np.shape(value)):
+                        with test_self.assertRaisesRegex(ValueError, 'Indicators must return'):
+                            self.I(lambda: value, name=('One', 'Two'))
+
+                with test_self.assertRaisesRegex(ValueError, r'indicator returns \(1\)'):
+                    self.I(lambda: self.data.Close, name=('One', 'Two'))
+
+                with test_self.assertRaisesRegex(ValueError, r'indicator returns \(2\)'):
+                    self.I(lambda: (self.data.Open, self.data.Close), name=('One',))
+
+                self.I(lambda: self.data.Close, name=('One',))
+                self.I(lambda: (self.data.Open, self.data.Close), name=('One', 'Two'))
+
+            def next(self):
+                pass
+
+        Backtest(SHORT_DATA, S).run()
+
     def test_data_extra_columns(self):
         df = GOOG.copy(deep=False)
         df['P/E'] = np.arange(len(df))

@@ -156,16 +156,18 @@ class Strategy(metaclass=ABCMeta):
         if is_arraylike and value.shape[0] == len(self._data):
             value = value.T
 
-        if isinstance(name, list) and (np.atleast_2d(value).shape[0] != len(name)):
-            raise ValueError(
-                f'Length of `name=` ({len(name)}) must agree with the number '
-                f'of arrays the indicator returns ({value.shape[0]}).')
-
         if not is_arraylike or not 1 <= value.ndim <= 2 or value.shape[-1] != len(self._data):
             raise ValueError(
                 'Indicators must return (optionally a tuple of) numpy.arrays of same '
                 f'length as `data` (data shape: {self._data.Close.shape}; indicator "{name}" '
                 f'shape: {getattr(value, "shape", "")}, returned value: {value})')
+
+        if isinstance(name, list):
+            n_arrays = np.atleast_2d(value).shape[0]
+            if n_arrays != len(name):
+                raise ValueError(
+                    f'Length of `name=` ({len(name)}) must agree with the number '
+                    f'of arrays the indicator returns ({n_arrays}).')
 
         if overlay is None and np.issubdtype(value.dtype, np.number):
             x = value / self._data.Close
