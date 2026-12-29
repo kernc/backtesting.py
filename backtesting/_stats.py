@@ -113,7 +113,7 @@ def compute_stats(
         s['Commissions [$]'] = commissions
     s['Return [%]'] = (equity[-1] - equity[0]) / equity[0] * 100
     first_trading_bar = _indicator_warmup_nbars(strategy_instance)
-    c = ohlc_data.Close.values
+    c = ohlc_data.Close.to_numpy(dtype=float)  # Avoid unsigned wraparound on price declines
     s['Buy & Hold Return [%]'] = (c[-1] - c[first_trading_bar]) / c[first_trading_bar] * 100  # long-only return
 
     gmean_day_return: float = 0
