@@ -387,7 +387,7 @@ class TestBacktest(TestCase):
             sorted(stats['_trades'].columns),
             sorted(['Size', 'EntryBar', 'ExitBar', 'EntryPrice', 'ExitPrice',
                     'SL', 'TP', 'PnL', 'ReturnPct', 'EntryTime', 'ExitTime',
-                    'Duration', 'Tag', 'Commission',
+                    'Duration', 'Tag', 'ExitTag', 'Commission',
                     *indicator_columns]))
 
     def test_compute_stats_bordercase(self):
@@ -590,6 +590,25 @@ class TestStrategy(TestCase):
 
         stats = self._Backtest(coroutine).run()
         self.assertEqual(list(stats._trades.Tag), [1, 1, 2])
+
+    def test_trade_exit_tag(self):
+        def coroutine(self):
+            yield self.buy(size=2, tag='entry-signal')
+            yield self.trades[0].close(portion=.5, tag='scale-out')
+            yield self.position.close(tag='risk-management')
+
+        stats = self._Backtest(coroutine).run()
+        self.assertEqual(list(stats._trades.Tag), ['entry-signal', 'entry-signal'])
+        self.assertEqual(list(stats._trades.ExitTag), ['scale-out', 'risk-management'])
+
+    def test_exit_tag_defaults_to_none(self):
+        def coroutine(self):
+            yield self.buy(tag='entry-signal')
+            yield self.position.close()
+
+        stats = self._Backtest(coroutine).run()
+        self.assertEqual(list(stats._trades.Tag), ['entry-signal'])
+        self.assertEqual(list(stats._trades.ExitTag), [None])
 
 
 class TestOptimize(TestCase):

@@ -5,6 +5,9 @@ These were the major changes contributing to each release:
 
 ### 0.x.x
 
+* Add optional exit tags to `Trade.close()` and `Position.close()`, exposed as
+  `Trade.exit_tag` and the `ExitTag` column in `stats._trades`.
+
 ### 0.6.6
 (2026-07-22)
 

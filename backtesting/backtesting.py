@@ -367,12 +367,15 @@ class Position:
         """True if the position is short (position size is negative)."""
         return self.size < 0
 
-    def close(self, portion: float = 1.):
+    def close(self, portion: float = 1., tag=None):
         """
-        Close portion of position by closing `portion` of each active trade. See `Trade.close`.
+        Close a portion of the position, optionally tagging the exit orders.
+
+        The `tag` is recorded as `Trade.exit_tag` for the resulting closed trades.
+        See `Trade.close`.
         """
         for trade in self.__broker.trades:
-            trade.close(portion)
+            trade.close(portion, tag=tag)
 
     def __repr__(self):
         return f'<Position: {self.size} ({len(self.__broker.trades)} trades)>'
@@ -404,7 +407,8 @@ class Order:
                  sl_price: Optional[float] = None,
                  tp_price: Optional[float] = None,
                  parent_trade: Optional['Trade'] = None,
-                 tag: object = None):
+                 tag: object = None,
+                 exit_tag: object = None):
         self.__broker = broker
         assert size != 0
         self.__size = size
@@ -414,6 +418,7 @@ class Order:
         self.__tp_price = tp_price
         self.__parent_trade = parent_trade
         self.__tag = tag
+        self.__exit_tag = exit_tag
 
     def _replace(self, **kwargs):
         for k, v in kwargs.items():
@@ -502,6 +507,10 @@ class Order:
         return self.__parent_trade
 
     @property
+    def _exit_tag(self):
+        return self.__exit_tag
+
+    @property
     def tag(self):
         """
         Arbitrary value (such as a string) which, if set, enables tracking
@@ -552,6 +561,7 @@ class Trade:
         self.__exit_price: Optional[float] = None
         self.__entry_bar: int = entry_bar
         self.__exit_bar: Optional[int] = None
+        self.__exit_tag = None
         self.__sl_order: Optional[Order] = None
         self.__tp_order: Optional[Order] = None
         self.__tag = tag
@@ -570,12 +580,17 @@ class Trade:
     def _copy(self, **kwargs):
         return copy(self)._replace(**kwargs)
 
-    def close(self, portion: float = 1.):
-        """Place new `Order` to close `portion` of the trade at next market price."""
+    def close(self, portion: float = 1., tag=None):
+        """
+        Place a new order to close `portion` of the trade at the next market price.
+
+        `tag` optionally records why the trade was closed. It is available on the
+        resulting closed trade as `Trade.exit_tag`; the entry `Trade.tag` is unchanged.
+        """
         assert 0 < portion <= 1, "portion must be a fraction between 0 and 1"
         # Ensure size is an int to avoid rounding errors on 32-bit OS
         size = copysign(max(1, int(round(abs(self.__size) * portion))), -self.__size)
-        order = Order(self.__broker, size, parent_trade=self, tag=self.__tag)
+        order = Order(self.__broker, size, parent_trade=self, tag=self.__tag, exit_tag=tag)
         self.__broker.orders.insert(0, order)
 
     # Fields getters
@@ -620,6 +635,11 @@ class Trade:
         See also `Order.tag`.
         """
         return self.__tag
+
+    @property
+    def exit_tag(self):
+        """An optional tag describing why this trade (or partial trade) was closed."""
+        return self.__exit_tag
 
     @property
     def _sl_order(self):
@@ -936,7 +956,9 @@ class _Broker:
                 size = copysign(min(abs(_prev_size), abs(order.size)), order.size)
                 # If this trade isn't already closed (e.g. on multiple `trade.close(.5)` calls)
                 if trade in self.trades:
-                    self._reduce_trade(trade, price, size, time_index)
+                    is_contingent_order = order in (trade._sl_order, trade._tp_order)
+                    exit_tag = None if is_contingent_order else order._exit_tag
+                    self._reduce_trade(trade, price, size, time_index, exit_tag)
                     assert order.size != -_prev_size or trade not in self.trades
                     if order is trade._sl_order:
                         # Set SL back on the order for stats._trades["SL"]
@@ -1052,7 +1074,8 @@ class _Broker:
         if reprocess_orders:
             self._process_orders()
 
-    def _reduce_trade(self, trade: Trade, price: float, size: float, time_index: int):
+    def _reduce_trade(self, trade: Trade, price: float, size: float, time_index: int,
+                      exit_tag=None):
         assert trade.size * size < 0
         assert abs(trade.size) >= abs(size)
         self._trades_cache_clear()
@@ -1073,6 +1096,7 @@ class _Broker:
             close_trade = trade._copy(size=-size, sl_order=None, tp_order=None)
             self.trades.append(close_trade)
 
+        close_trade._replace(exit_tag=exit_tag)
         self._close_trade(close_trade, price, time_index)
 
     def _close_trade(self, trade: Trade, price: float, time_index: int):
