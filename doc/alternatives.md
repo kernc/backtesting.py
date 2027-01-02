@@ -46,6 +46,9 @@ as proposed by the wider community:
   high-performance, production-grade algorithmic trading platform written in Rust/Python,
   with event-driven engine to backtest portfolios of automated trading strategies,
   and also deploy those same strategies live, with no code changes.
+- [QuantJourney](https://github.com/QuantJourneyOrg/quantjourney-bt) -
+  an event-driven Python framework for multi-asset portfolio backtesting, with transaction
+  cost modeling, walk-forward analysis, and statistical tests for backtest overfitting.
 
 
 #### Obsolete / Unmaintained / Hall of Fame
